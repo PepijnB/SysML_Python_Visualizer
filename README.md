@@ -5,16 +5,19 @@ Python package for generating authentic SVG diagrams from SysML v2 models using 
 ## ✨ Features
 
 **Core Functionality**
+
 - **Official SysML v2 Integration** - Direct access to the official SysML Jupyter kernel
 - **Authentic Diagram Generation** - 100% compatible with SysML v2 specifications
 - **Intelligent File Discovery** - Automatically processes all .sysml files in your project
 
 **User Experience**
+
 - **Professional CLI Interface** - Complete command-line tool with advanced options
 - **Multiple Visualization Views** - Tree, Interconnection, Action, State, Sequence, Case, and Mixed views
-- **Flexible Styling Options** - Standard colors, monochrome, and custom themes
+- **Kernel Styling Options** - Default (Black-and-white), standard color, and PlantUML styles
 
 **Developer Experience**
+
 - **Smart Dependency Detection** - Automatic system kernel path discovery and setup
 - **Enhanced Troubleshooting** - Comprehensive diagnostics with `--diagnose` command
 - **Modern Python Packaging** - UV-compatible with proper virtual environment support
@@ -41,6 +44,7 @@ sysml-visualize output.svg --element "VehicleExample::Vehicle"
 Professional SysML v2 visualization using the official kernel infrastructure with 100% authentic diagram generation.
 
 **Features:**
+
 - ✅ **Official Integration** - Uses SysML v2 kernel API with full syntax support
 - ✅ **Rich Visualization** - Tree, Interconnection, Action, State, Sequence, Case, MIXED views
 - ✅ **Intelligent Discovery** - Automatically processes all .sysml files
@@ -57,6 +61,7 @@ Professional SysML v2 visualization using the official kernel infrastructure wit
 ### Step-by-Step Setup
 
 #### 1. Install UV
+
 ```bash
 # Install UV (fast Python package manager)
 curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -66,6 +71,7 @@ export PATH="$HOME/.local/bin:$PATH"
 ```
 
 #### 2. Install SysML Kernel
+
 ```bash
 # Install conda if needed
 curl -L -O "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
@@ -79,6 +85,7 @@ jupyter kernelspec list  # Should show 'sysml' kernel
 ```
 
 #### 3. Set up the Project
+
 ```bash
 # Clone the repository
 git clone https://github.com/redasasin4/SysML_Python_Visualizer.git
@@ -133,6 +140,7 @@ Windows:
 # Basic usage with auto-discovery
 sysml-visualize output.svg --element "VehicleExample::Vehicle"
 sysml-visualize output.svg --element "PackageName" --view Interconnection --style stdcolor
+sysml-visualize output-bw.svg --element "PackageName" --view Tree --style default
 
 # Available views: Tree (default), Interconnection, Action, State, Sequence, Case, MIXED
 sysml-visualize output.svg --view Action --element "PackageName::ElementName"
@@ -169,8 +177,12 @@ finally:
 ## 📖 Command Reference
 
 ### CLI Options
+
 - `--view <VIEW>`: Tree (default), Interconnection, Action, State, Sequence, Case, MIXED
-- `--style <STYLE>`: stdcolor, sysmlbw, monochrome, or custom styles
+- `--style <STYLE>`: Kernel style name. Primary styles are `default` (black and white), `stdcolor`, and `plantuml`.
+- `--adstyle <STYLE>`: Additional style options are `tb`, `lr`, `polyline`,
+  `ortholine`, `showlib`, `showinherited`, `compmost`, `comptree`, `showimported`, `hidemetadata`, `showmetaclass`, `eval`, `nodemultiplicity`, `edgemultiplicity`,
+  and `implicitmultiplicity`. Names are case-insensitive.
 - `--element <PATH>`: Target specific elements (`"Package"` or `"Package::Element"`)
 - `--verbose`, `-v`: Show detailed model, visualization, and kernel output. On failure, captured kernel output is shown even without this flag.
 - `--check-deps`: Verify installation
@@ -224,7 +236,7 @@ jobs:
 
 ## 📁 Project Structure
 
-```
+```none
 SysML_Python_Visualizer/
 ├── src/
 │   └── sysml_v2_visualizer/    # Main package
@@ -287,6 +299,7 @@ flake8 src/
 ## 🔧 Troubleshooting
 
 ### Quick Diagnostics
+
 ```bash
 sysml-visualize --check-deps    # Basic dependency check
 sysml-visualize --diagnose      # Comprehensive system diagnostics
@@ -295,17 +308,20 @@ sysml-visualize --diagnose      # Comprehensive system diagnostics
 ### Common Issues
 
 **Kernel Not Found:**
+
 - Tool automatically detects conda installations in common paths
 - If issues persist: `export PATH="$HOME/miniconda/bin:$PATH"`
 - Verify: `jupyter kernelspec list` (should show 'sysml' kernel)
 
 **Missing Dependencies:**
+
 ```bash
 conda install -c conda-forge jupyter-sysml-kernel
 source .venv/bin/activate && uv pip install -e .
 ```
 
 **No SVG Output:**
+
 - Ensure .sysml files exist in directory
 - Check SysML syntax is valid
 - Try different views: `--view Tree`, `--view Interconnection`
@@ -318,6 +334,5 @@ If issues persist, run `sysml-visualize --diagnose` and share the output along w
 ## 🤝 Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request. For major changes, please open an issue first to discuss what you would like to change.
-
 
 **Generate professional SysML v2 diagrams with confidence!** 🚀
