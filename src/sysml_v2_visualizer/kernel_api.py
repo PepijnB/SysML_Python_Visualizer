@@ -31,6 +31,14 @@ from tempfile import TemporaryFile
 
 from jupyter_client import KernelManager
 
+PRIMARY_STYLE_CHOICES = ("default", "stdcolor", "plantuml")
+ADDITIONAL_STYLE_CHOICES = (
+    "tb", "lr", "polyline", "ortholine", "showlib", "showinherited",
+    "compmost", "comptree", "showimported", "hidemetadata", "showmetaclass",
+    "eval", "nodemultiplicity", "edgemultiplicity", "implicitmultiplicity",
+)
+
+
 class SysMLKernelAPI:
     """
     Python API for interfacing with the official SysML v2 Jupyter kernel.
@@ -138,7 +146,7 @@ class SysMLKernelAPI:
 
         return outputs
 
-    def visualize(self, sysml_code=None, view=None, style=None, element=None):
+    def visualize(self, sysml_code=None, view=None, style=None, element=None, adstyle=None):
         """
         Execute SysML code and generate visualization using %viz magic commands.
 
@@ -153,9 +161,10 @@ class SysMLKernelAPI:
                                  - 'Interconnection': Connection/relationship view
                                  - 'Graph': Graph-based layout
                                  - 'Dependencies': Dependency relationships
-            style (str, optional): Visualization style. Options include:
-                                  - 'stdcolor': Standard color scheme
-                                  - Custom styles supported by kernel
+            style (str, optional): Primary kernel style: 'default' (black and
+                                   white), 'stdcolor', or 'plantuml'.
+            adstyle (str or sequence of str, optional): Additional kernel
+                style(s), such as 'lr' or 'ortholine'.
             element (str, optional): Specific element to visualize (e.g., 'Package::Element')
 
         Returns:
@@ -163,7 +172,8 @@ class SysMLKernelAPI:
                  content if visualization succeeds.
 
         Example:
-            >>> outputs = api.visualize(sysml_code, view='Interconnection', style='stdcolor')
+            >>> outputs = api.visualize(sysml_code, view='Interconnection',
+            ...                         style='stdcolor', adstyle='lr')
             >>> outputs = api.visualize(sysml_code, view='Tree', element='VehicleExample::Vehicle')
         """
         outputs = []
@@ -207,6 +217,9 @@ class SysMLKernelAPI:
         # Add style option if specified
         if style:
             viz_cmd += f" --style {style}"
+        additional_styles = [adstyle] if isinstance(adstyle, str) else list(adstyle or [])
+        for additional_style in additional_styles:
+            viz_cmd += f" --style {additional_style}"
 
         # Add target element (use user-specified element or detected package)
         target = element if element else package_name
@@ -231,7 +244,12 @@ class SysMLKernelAPI:
         # If primary command failed, try fallback with Tree view
         if view_type != "Tree":
             print(f"Primary view '{view_type}' failed, trying Tree view as fallback...")
-            fallback_cmd = f"%viz --view Tree {target}"
+            fallback_cmd = "%viz --view Tree"
+            if style:
+                fallback_cmd += f" --style {style}"
+            for additional_style in additional_styles:
+                fallback_cmd += f" --style {additional_style}"
+            fallback_cmd += f" {target}"
             if self.verbose:
                 print(f"Executing fallback: {fallback_cmd}")
             fallback_outputs = self.execute_code(fallback_cmd)
@@ -249,7 +267,7 @@ class SysMLKernelAPI:
 
         return outputs
 
-    def visualize_file(self, output_file=None, view=None, style=None, element=None):
+    def visualize_file(self, output_file=None, view=None, style=None, element=None, adstyle=None):
         """
         Visualize all .sysml files and optionally save to output file.
         Auto-discovers all .sysml files in current directory and subdirectories.
@@ -257,14 +275,15 @@ class SysMLKernelAPI:
         Args:
             output_file (str, optional): Path to save SVG output
             view (str, optional): Visualization view type
-            style (str, optional): Visualization style
+            style (str, optional): Primary kernel style
+            adstyle (str or sequence of str, optional): Additional kernel styles
             element (str, optional): Specific element to visualize
 
         Returns:
             str: Path to output file or 'kernel_output.svg' if no output specified
         """
-        from pathlib import Path
-        from .utils import find_sysml_files, combine_sysml_files
+
+        from .utils import combine_sysml_files, find_sysml_files
 
         # Auto-discover all .sysml files
         sysml_files = find_sysml_files()
@@ -272,9 +291,13 @@ class SysMLKernelAPI:
             raise FileNotFoundError("No .sysml files found in current directory or subdirectories")
 
         sysml_code = combine_sysml_files(sysml_files)
-        return self.visualize_content(sysml_code, output_file, view=view, style=style, element=element)
+        return self.visualize_content(
+            sysml_code, output_file, view=view, style=style, element=element,
+            adstyle=adstyle
+        )
 
-    def visualize_content(self, sysml_content, output_file=None, view=None, style=None, element=None):
+    def visualize_content(self, sysml_content, output_file=None, view=None, style=None,
+                          element=None, adstyle=None):
         """
         Visualize SysML content and optionally save to output file.
 
@@ -282,7 +305,8 @@ class SysMLKernelAPI:
             sysml_content (str): SysML content to visualize
             output_file (str, optional): Path to save SVG output
             view (str, optional): Visualization view type
-            style (str, optional): Visualization style
+            style (str, optional): Primary kernel style
+            adstyle (str or sequence of str, optional): Additional kernel styles
             element (str, optional): Specific element to visualize
 
         Returns:
@@ -294,7 +318,10 @@ class SysMLKernelAPI:
         try:
             if not self.start_kernel():
                 raise RuntimeError("SysML kernel failed to start")
-            outputs = self.visualize(sysml_content, view=view, style=style, element=element)
+            outputs = self.visualize(
+                sysml_content, view=view, style=style, element=element,
+                adstyle=adstyle
+            )
 
             # Extract SVG from outputs
             svg_content = None
@@ -352,54 +379,79 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog='''
 Examples:
-  # Auto-discovery mode (finds all .sysml files)
-  python kernel_api.py viz_file output.svg
+    # Auto-discovery mode (finds all .sysml files)
+    python kernel_api.py viz_file output.svg
 
-  # Specify view type
-  python kernel_api.py viz_file output.svg --view Interconnection
-  python kernel_api.py viz_file output.svg --view Tree
-  python kernel_api.py viz_file output.svg --view State
-  python kernel_api.py viz_file output.svg --view Action
+    # Specify view type
+    python kernel_api.py viz_file output.svg --view Interconnection
+    python kernel_api.py viz_file output.svg --view Tree
+    python kernel_api.py viz_file output.svg --view State
+    python kernel_api.py viz_file output.svg --view Action
 
-  # Add styling
-  python kernel_api.py viz_file output.svg --view Tree --style stdcolor
+    # Add styling
+    python kernel_api.py viz_file output.svg --view Tree --style stdcolor --adstyle lr
 
-  # Visualize specific element
-  python kernel_api.py viz_file output.svg --element PackageName::ElementName
+    # Visualize specific element
+    python kernel_api.py viz_file output.svg --element PackageName::ElementName
 
-  # Execute SysML code directly
-  python kernel_api.py execute "package Demo { part def Vehicle; }" output.svg --view Interconnection
+    # Execute SysML code directly
+    python kernel_api.py execute "package Demo { part def Vehicle; }" output.svg --view Interconnection
 
 Available Views (from SysML kernel):
-  Default        Default kernel view
-  Tree           Hierarchical tree view (default)
-  State          State-based view
-  Interconnection Connection/relationship view
-  Action         Action-based view
-  Sequence       Sequence diagrams
-  Case           Case-based view
-  MIXED          Mixed view types
+    Default        Default kernel view
+    Tree           Hierarchical tree view (default)
+    State          State-based view
+    Interconnection Connection/relationship view
+    Action         Action-based view
+    Sequence       Sequence diagrams
+    Case           Case-based view
+    MIXED          Mixed view types
 
-Available Styles:
-  stdcolor       Standard color scheme
-  (other styles supported by kernel)
+Available Primary Styles:
+    default        Standard black-and-white style
+    stdcolor       Standard color style
+    plantuml       PlantUML style
+
+Available Additional Styles:
+    tb, lr, polyline, ortholine, showlib, showinherited, compmost,
+    comptree, showimported, hidemetadata, showmetaclass, eval,
+    nodemultiplicity, edgemultiplicity, implicitmultiplicity
         '''
     )
 
-    parser.add_argument('command', choices=['execute', 'visualize', 'viz_file'],
-                       help='Command to execute')
+    parser.add_argument('command', 
+                        choices=['execute', 'visualize', 'viz_file'],
+                        help='Command to execute')
 
-    parser.add_argument('input', nargs='?', help='SysML code (for execute/visualize commands)')
+    parser.add_argument('input', 
+                        nargs='?', 
+                        help='SysML code (for execute/visualize commands)')
 
-    parser.add_argument('output', nargs='?', default='kernel_output.svg',
-                       help='Output SVG file (default: kernel_output.svg)')
+    parser.add_argument('output', 
+                        nargs='?', 
+                        default='kernel_output.svg',
+                        help='Output SVG file (default: kernel_output.svg)')
 
-    parser.add_argument('--view', choices=['Default', 'Tree', 'State', 'Interconnection', 'Action', 'Sequence', 'Case', 'MIXED'],
-                       default='Tree', help='Visualization view type (default: Tree)')
+    parser.add_argument('--view', 
+                        choices=['Default', 'Tree', 'State', 'Interconnection', 'Action', 'Sequence', 'Case', 'MIXED'],
+                        default='Tree', 
+                        help='Visualization view type (default: Tree)')
 
-    parser.add_argument('--style', help='Visualization style (e.g., stdcolor)')
+    parser.add_argument('--style',
+                        help="Primary kernel style",
+                        type=str.lower,
+                        choices=PRIMARY_STYLE_CHOICES
+    )
 
-    parser.add_argument('--element', help='Specific element to visualize (e.g., Package::Element)')
+    parser.add_argument('--adstyle',
+                        help="Additional kernel style (repeatable)",
+                        type=str.lower,
+                        choices=ADDITIONAL_STYLE_CHOICES,
+                        action='append'
+    )
+
+    parser.add_argument('--element', 
+                        help='Specific element to visualize (e.g., Package::Element)')
 
     args = parser.parse_args()
 
@@ -424,11 +476,17 @@ Available Styles:
                 print("Error: Input SysML code is required for visualize command")
                 sys.exit(1)
             code = args.input
-            outputs = api.visualize(code, view=args.view, style=args.style, element=args.element)
+            outputs = api.visualize(
+                code, view=args.view, style=args.style, element=args.element,
+                adstyle=args.adstyle
+            )
 
         elif command == "viz_file":
             # Auto-discover all .sysml files instead of requiring specific input file
-            outputs = api.visualize_file(view=args.view, style=args.style, element=args.element)
+            outputs = api.visualize_file(
+                view=args.view, style=args.style, element=args.element,
+                adstyle=args.adstyle
+            )
 
         else:
             print(f"Unknown command: {command}")

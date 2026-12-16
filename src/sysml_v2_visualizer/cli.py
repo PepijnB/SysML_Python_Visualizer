@@ -8,10 +8,14 @@ Provides command-line access to SysML v2 visualization using the Kernel API meth
 import argparse
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional, Union
 
 try:
-    from .kernel_api import SysMLKernelAPI
+    from .kernel_api import (
+        ADDITIONAL_STYLE_CHOICES,
+        PRIMARY_STYLE_CHOICES,
+        SysMLKernelAPI,
+    )
     from .utils import (
         combine_sysml_files,
         find_sysml_files,
@@ -20,7 +24,11 @@ try:
         validate_method_dependencies,
     )
 except ImportError:
-    from kernel_api import SysMLKernelAPI
+    from kernel_api import (
+        ADDITIONAL_STYLE_CHOICES,
+        PRIMARY_STYLE_CHOICES,
+        SysMLKernelAPI,
+    )
     from utils import (
         combine_sysml_files,
         find_sysml_files,
@@ -35,7 +43,8 @@ def visualize_file(
     view: Optional[str] = None,
     style: Optional[str] = None,
     element: Optional[str] = None,
-    verbose: bool = False
+    verbose: bool = False,
+    adstyle: Optional[Union[str, List[str]]] = None,
 ) -> bool:
     """
     Visualize SysML files using the SysML Kernel API with auto-discovery.
@@ -44,6 +53,7 @@ def visualize_file(
         output_file: Path to output SVG file
         view: Visualization view type
         style: Visualization style
+        adstyle: Additional kernel style
         element: Specific element to visualize
         verbose: Enable verbose output
 
@@ -76,6 +86,8 @@ def visualize_file(
             kwargs['view'] = view
         if style:
             kwargs['style'] = style
+        if adstyle:
+            kwargs['adstyle'] = adstyle
         if element:
             kwargs['element'] = element
 
@@ -105,13 +117,10 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Auto-discovery mode (finds all .sysml files in repo)
-  sysml-visualize output.svg --element "VehicleExample::Vehicle"
-  sysml-visualize output.svg --element "PackageName::ElementName" --view Interconnection
-  sysml-visualize output.svg --element "MyPackage" --view Tree --style stdcolor
-
-Available views: Default, Tree, State, Interconnection, Action, Sequence, Case, MIXED
-Available styles: stdcolor, sysmlbw, monochrome, (and custom kernel styles)
+    # Auto-discovery mode (finds all .sysml files in repo)
+    sysml-visualize output.svg --element "VehicleExample::Vehicle"
+    sysml-visualize output.svg --element "PackageName::ElementName" --view Interconnection
+    sysml-visualize output.svg --element "MyPackage" --view Tree --style stdcolor --adstyle lr
         """
     )
 
@@ -155,7 +164,17 @@ Available styles: stdcolor, sysmlbw, monochrome, (and custom kernel styles)
 
     parser.add_argument(
         "--style",
-        help="Visualization style, e.g., 'stdcolor'"
+        help="Primary kernel style",
+        type=str.lower,
+        choices=PRIMARY_STYLE_CHOICES
+    )
+
+    parser.add_argument(
+        "--adstyle",
+        help="Additional kernel style (repeatable)",
+        type=str.lower,
+        choices=ADDITIONAL_STYLE_CHOICES,
+        action="append",
     )
 
     parser.add_argument(
@@ -250,7 +269,8 @@ Available styles: stdcolor, sysmlbw, monochrome, (and custom kernel styles)
         args.view,
         args.style,
         args.element,
-        args.verbose
+        args.verbose,
+        adstyle=args.adstyle,
     )
 
     sys.exit(0 if success else 1)
