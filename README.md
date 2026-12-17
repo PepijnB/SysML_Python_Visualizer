@@ -185,6 +185,7 @@ finally:
   and `implicitmultiplicity`. Names are case-insensitive.
 - `--element <PATH>`: Target specific elements (`"Package"` or `"Package::Element"`)
 - `--verbose`, `-v`: Show detailed model, visualization, and kernel output. On failure, captured kernel output is shown even without this flag.
+- `--stable`: Generate repeatable SVG output from the same model and rendering environment. SysML links in the resulting SVG no longer identify individual model elements. The default retains the original kernel output and links.
 - `--check-deps`: Verify installation
 - `--diagnose`: Run comprehensive diagnostics
 

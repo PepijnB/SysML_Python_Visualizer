@@ -26,6 +26,7 @@ Author: Generated for SysML v2 visualization CI/CD pipeline
 License: MIT
 """
 
+import re
 import sys
 from tempfile import TemporaryFile
 
@@ -37,6 +38,28 @@ ADDITIONAL_STYLE_CHOICES = (
     "compmost", "comptree", "showimported", "hidemetadata", "showmetaclass",
     "eval", "nodemultiplicity", "edgemultiplicity", "implicitmultiplicity",
 )
+
+
+def stabilize_svg(svg):
+    """Normalize kernel-generated identifiers and PlantUML checksums."""
+    uuid = r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
+    svg = re.sub(
+        rf'((?:href|xlink:href|title|xlink:title)="psysml:){uuid}(?=")',
+        r"\g<1>00000000-0000-0000-0000-000000000000",
+        svg,
+    )
+    svg = re.sub(
+        rf"(\[\[psysml:){uuid}(?=\s|\]\])",
+        r"\g<1>00000000-0000-0000-0000-000000000000",
+        svg,
+    )
+    svg = re.sub(r"(?<=<!--MD5=\[)[0-9a-fA-F]{32}(?=\])", "0" * 32, svg)
+    filters = re.findall(r'<filter\b[^>]*\bid="([^"]+)"', svg)
+    for index, identifier in enumerate(filters):
+        stable_id = f"stable-filter-{index}"
+        svg = svg.replace(f'id="{identifier}"', f'id="{stable_id}"')
+        svg = svg.replace(f"url(#{identifier})", f"url(#{stable_id})")
+    return svg
 
 
 class SysMLKernelAPI:
@@ -297,7 +320,7 @@ class SysMLKernelAPI:
         )
 
     def visualize_content(self, sysml_content, output_file=None, view=None, style=None,
-                          element=None, adstyle=None):
+                          element=None, adstyle=None, stable=False):
         """
         Visualize SysML content and optionally save to output file.
 
@@ -308,6 +331,7 @@ class SysMLKernelAPI:
             style (str, optional): Primary kernel style
             adstyle (str or sequence of str, optional): Additional kernel styles
             element (str, optional): Specific element to visualize
+            stable (bool): Normalize generated identifiers for repeatable output.
 
         Returns:
             str: Path to output file or 'kernel_output.svg' if no output specified
@@ -342,6 +366,9 @@ class SysMLKernelAPI:
                     elif output['type'] == 'stream' and output['name'] == 'stderr':
                         print(output['text'], file=sys.stderr, end="")
                 raise RuntimeError("No SVG content generated from kernel")
+
+            if stable:
+                svg_content = stabilize_svg(svg_content)
 
             # Save to output file
             output_path = output_file or "kernel_output.svg"

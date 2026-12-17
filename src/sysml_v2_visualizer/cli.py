@@ -45,6 +45,7 @@ def visualize_file(
     element: Optional[str] = None,
     verbose: bool = False,
     adstyle: Optional[Union[str, List[str]]] = None,
+    stable: bool = False,
 ) -> bool:
     """
     Visualize SysML files using the SysML Kernel API with auto-discovery.
@@ -56,6 +57,7 @@ def visualize_file(
         adstyle: Additional kernel style
         element: Specific element to visualize
         verbose: Enable verbose output
+        stable: Normalize generated identifiers for repeatable output
 
     Returns:
         True if successful, False otherwise
@@ -90,6 +92,8 @@ def visualize_file(
             kwargs['adstyle'] = adstyle
         if element:
             kwargs['element'] = element
+        if stable:
+            kwargs['stable'] = True
 
         # Use visualize_content instead of visualize_file
         result_path = visualizer.visualize_content(combined_content, output_file, **kwargs)
@@ -153,6 +157,12 @@ Examples:
         "--diagnose",
         action="store_true",
         help="Run detailed diagnostics for troubleshooting"
+    )
+
+    parser.add_argument(
+        "--stable",
+        action="store_true",
+        help="Generate repeatable SVG output (SysML links will not navigate)",
     )
 
     # Visualization options
@@ -271,6 +281,7 @@ Examples:
         args.element,
         args.verbose,
         adstyle=args.adstyle,
+        stable=args.stable,
     )
 
     sys.exit(0 if success else 1)
